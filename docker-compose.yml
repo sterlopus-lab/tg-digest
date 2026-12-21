@@ -1,0 +1,21 @@
+services:
+  tg-digest:
+    build: .                       # Portainer соберёт образ из репозитория
+    container_name: tg-digest
+    restart: always
+    environment:
+      TG_API_ID: ${TG_API_ID}
+      TG_API_HASH: ${TG_API_HASH}
+      BOT_TOKEN: ${BOT_TOKEN}
+      BOT_CHAT_ID: ${BOT_CHAT_ID}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      DIGEST_MODEL: ${DIGEST_MODEL:-claude-haiku-5-5}
+      DIGEST_HOUR: ${DIGEST_HOUR:-9}
+      DEDUPE_THRESHOLD: ${DEDUPE_THRESHOLD:-0.55}
+      RETENTION_DAYS: ${RETENTION_DAYS:-14}
+      TZ: ${TZ:-Europe/Moscow}
+    volumes:
+      - tg_digest_data:/data       # сессия Telegram + SQLite
+
+volumes:
+  tg_digest_data:
