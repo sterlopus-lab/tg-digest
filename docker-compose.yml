@@ -13,6 +13,7 @@ services:
       DIGEST_HOUR: ${DIGEST_HOUR:-9}
       DEDUPE_THRESHOLD: ${DEDUPE_THRESHOLD:-0.55}
       RETENTION_DAYS: ${RETENTION_DAYS:-14}
+      BACKFILL_HOURS: ${BACKFILL_HOURS:-36}
       TZ: ${TZ:-Europe/Moscow}
     volumes:
       - tg_digest_data:/data       # сессия Telegram + SQLite

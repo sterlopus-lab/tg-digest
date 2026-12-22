@@ -12,3 +12,4 @@ DEDUPE_THRESHOLD = float(os.getenv("DEDUPE_THRESHOLD", "0.55"))
 RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "14"))
 SESSION_PATH = "/data/tg.session"
 DB_PATH = "/data/posts.db"
+BACKFILL_HOURS = int(os.getenv("BACKFILL_HOURS", "36"))
