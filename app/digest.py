@@ -1,14 +1,14 @@
 import html
 import json
 import re
-import anthropic
+import httpx
 from . import db
-from .config import DIGEST_MODEL, DEDUPE_THRESHOLD, RETENTION_DAYS
+from .config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL, DEDUPE_THRESHOLD, RETENTION_DAYS
 from .dedupe import cluster
 from .notify import send
 
-client = anthropic.AsyncAnthropic()
 MAX_CLUSTERS = 400
+BATCH = 60   # кластеров за один запрос (контекст DeepSeek меньше)
 
 PROMPT = """Ты редактор ежедневной сводки новостей о полиграфии (печать, широкоформатная печать, оборудование, материалы, рынок, выставки).
 Ниже пронумерованные новости из разных каналов; часть из них про одно и то же событие.
@@ -24,17 +24,33 @@ PROMPT = """Ты редактор ежедневной сводки новост
 """
 
 
-async def _ask(clusters) -> dict:
+async def _ask_batch(batch, offset) -> list:
     lines = []
-    for i, cl in enumerate(clusters):
+    for i, cl in enumerate(batch):
         src = ", ".join(sorted({m["channel"] for m in cl["members"]}))
-        lines.append(f"[{i}] ({src}) {cl['rep']['text'][:600]}")
-    resp = await client.messages.create(
-        model=DIGEST_MODEL, max_tokens=8000,
-        messages=[{"role": "user", "content": PROMPT + "\n\n".join(lines)}])
-    raw = resp.content[0].text
+        lines.append(f"[{offset + i}] ({src}) {cl['rep']['text'][:500]}")
+    async with httpx.AsyncClient(timeout=180) as c:
+        r = await c.post(
+            f"{LLM_BASE_URL}/chat/completions",
+            headers={"Authorization": f"Bearer {LLM_API_KEY}"},
+            json={"model": LLM_MODEL, "max_tokens": 4000, "temperature": 0.2,
+                  "response_format": {"type": "json_object"},
+                  "messages": [{"role": "user",
+                                "content": PROMPT + "\n\n".join(lines)}]})
+        r.raise_for_status()
+    raw = r.json()["choices"][0]["message"]["content"]
     raw = re.search(r"\{.*\}", raw, re.S).group(0)
-    return json.loads(raw)
+    return json.loads(raw)["sections"]
+
+
+async def _ask(clusters) -> dict:
+    merged = {}
+    for off in range(0, len(clusters), BATCH):
+        for sec in await _ask_batch(clusters[off:off + BATCH], off):
+            merged.setdefault(sec["title"].strip().lower(),
+                              {"title": sec["title"], "items": []}
+                              )["items"].extend(sec["items"])
+    return {"sections": list(merged.values())}
 
 
 def _render(data, clusters) -> str:
